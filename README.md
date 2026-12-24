@@ -1,93 +1,77 @@
-# Clipboard Manager
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/capa-m.svg">
+  <img src="docs/capa.svg" width="100%" alt="Clipboard Manager: tudo o que você copia, guardado e fácil de achar">
+</picture>
 
-Utilitário desktop para Windows que monitora o clipboard em segundo plano, categoriza automaticamente tudo que você copia e mantém um histórico pesquisável com suporte a texto, imagens e arquivos.
+Um programa para Windows que fica em segundo plano e guarda o que você copia. Cada item ganha uma **categoria** e fica num histórico que dá para pesquisar.
 
-![Python](https://img.shields.io/badge/Python-3.11%2B-blue)
-![Platform](https://img.shields.io/badge/Platform-Windows-lightgrey)
-![License](https://img.shields.io/badge/License-MIT-green)
+`Python` · `CustomTkinter` · `SQLite` · `Pillow` · `pynput` · `pystray`
 
----
+<p align="center">
+  <img src="docs/historico.png" width="640" alt="Janela com o histórico: link, texto, e-mail, código, número, imagem e arquivo, cada um com sua etiqueta">
+</p>
 
-## Funcionalidades
+<sub>As telas usam dados de demonstração.</sub>
 
-- **Captura automática** — monitora o clipboard a cada 0,5 s sem interferir no fluxo de trabalho
-- **Categorização inteligente** — classifica cada item em: `link`, `email`, `number`, `code`, `text`, `imagem` ou `arquivo`
-- **Histórico pesquisável** — busca por texto e filtro por categoria; até 500 itens persistidos em SQLite
-- **Re-cópia real de imagens** — imagens são armazenadas em base64 e restauradas para o clipboard via API nativa do Windows (CF_DIB)
-- **Snippets fixos** — crie, edite e delete trechos de texto reutilizáveis que não somem do histórico
-- **Exportação** — exporte o histórico ou snippets em `.txt`, `.json` ou `.md`
-- **Hotkey global** — `Ctrl+Shift+V` abre/fecha a janela de qualquer lugar (configurável)
-- **System tray** — ícone na bandeja; fechar a janela não encerra o app
-- **Autostart** — opção de iniciar com o Windows via registro `HKCU\...\Run`
+## O problema
 
----
+Quem copia muita coisa ao longo do dia precisa voltar à origem para copiar de novo. E os textos que se repetem, como uma resposta padrão ou um comando, acabam perdidos em algum bloco de notas.
 
-## Pré-requisitos
+## Como funciona
 
-- Windows 10/11
-- Python 3.11+
-- [`uv`](https://github.com/astral-sh/uv) (gerenciador de dependências)
-
----
-
-## Instalação
-
-```bash
-# Clone o repositório
-git clone https://github.com/ArthurFigg/Clipboard_Manager.git
-cd Clipboard_Manager
-
-# Instale as dependências
-uv sync
+```mermaid
+flowchart TD
+    A["Você copia algo"] --> B["O programa olha o clipboard a cada 0,5 s"]
+    B -->|"igual ao anterior"| X["Ignora"]
+    B -->|"é novo"| C["Define a categoria"]
+    C --> D["Salva no SQLite"]
+    D --> E["Aparece no histórico"]
+    E -->|"clique"| F["Copia de novo"]
 ```
 
----
+- **Categorias:** `link`, `email`, `number`, `code`, `text`, `imagem` e `arquivo`.
+- **Busca** por texto e filtro por categoria.
+- **Atalho global** `Ctrl+Shift+V` abre e fecha a janela.
+- **Ícone na bandeja:** fechar a janela não encerra o programa.
 
-## Uso
+### Snippets
+
+São textos fixos, que você cria, edita e apaga. Limpar o histórico não mexe neles.
+
+<p align="center">
+  <img src="docs/snippets.png" width="640" alt="Aba Snippets com três textos salvos e botões de editar e apagar">
+</p>
+
+## Decisões técnicas
+
+| Decisão | Por quê |
+|---|---|
+| Categoria definida por regras de texto (regex), numa função sem efeitos | É fácil de testar e não depende de internet |
+| Captura numa thread separada, que avisa a janela por uma fila | A interface não trava enquanto o programa vigia o clipboard |
+| Histórico em SQLite, com limite de 500 itens | O banco não cresce sem parar |
+| Um erro na captura é registrado e o ciclo continua | Um formato estranho não derruba o programa |
+| Testes com mocks para clipboard, teclado e registro do Windows | Rodar os testes não mexe no computador |
+
+## Como rodar
+
+Precisa de Windows 10 ou 11, Python 3.11 ou mais novo e do [uv](https://docs.astral.sh/uv/).
 
 ```bash
+git clone https://github.com/ArthurFigg/Clipboard_Manager.git
+cd Clipboard_Manager
+uv sync
 uv run main.py
 ```
 
-O app inicia **oculto**. Para abrir a janela use a hotkey `Ctrl+Shift+V` ou clique no ícone da bandeja do sistema.
+O programa começa **escondido**. Abra com `Ctrl+Shift+V` ou pelo ícone na bandeja.
 
-### Primeira execução
-
-Na primeira execução são criados automaticamente:
+<details>
+<summary>Arquivos criados e configuração</summary>
 
 | Caminho | Conteúdo |
 |---|---|
-| `%LOCALAPPDATA%\ClipboardManager\data.db` | Banco SQLite com histórico e snippets |
-| `%LOCALAPPDATA%\ClipboardManager\config.json` | Configurações do usuário |
-
----
-
-## Interface
-
-### Aba Histórico
-
-| Elemento | Ação |
-|---|---|
-| Clique em um item | Re-copia para o clipboard |
-| Campo de busca | Filtra por conteúdo em tempo real |
-| Dropdown de categoria | Filtra por tipo |
-| `✕` no item | Remove do histórico |
-| Botão "Limpar histórico" | Remove todos os itens |
-
-### Aba Snippets
-
-| Elemento | Ação |
-|---|---|
-| Clique em um item | Re-copia para o clipboard |
-| `+ Novo snippet` | Abre formulário para criar snippet |
-| `✎` no item | Edita nome e conteúdo |
-| `✕` no item | Deleta o snippet |
-
----
-
-## Configuração
-
-O arquivo `%LOCALAPPDATA%\ClipboardManager\config.json` é criado automaticamente com os valores padrão:
+| `%LOCALAPPDATA%\ClipboardManager\data.db` | Histórico e snippets |
+| `%LOCALAPPDATA%\ClipboardManager\config.json` | Configurações |
 
 ```json
 {
@@ -97,71 +81,45 @@ O arquivo `%LOCALAPPDATA%\ClipboardManager\config.json` é criado automaticament
 }
 ```
 
-| Chave | Tipo | Descrição |
-|---|---|---|
-| `hotkey` | string | Combinação de teclas para abrir/fechar a janela |
-| `limite_historico` | int | Máximo de itens mantidos no histórico |
-| `autostart` | bool | Iniciar automaticamente com o Windows |
+`hotkey` troca o atalho. `limite_historico` ainda não tem efeito (veja os limites). `autostart` guarda a opção "Iniciar com Windows" do menu da bandeja.
 
-O autostart também pode ser ativado/desativado pelo menu do tray.
+</details>
 
----
+<details>
+<summary>Pastas do projeto</summary>
 
-## Estrutura do projeto
+| Pasta | O que tem |
+|---|---|
+| `core/` | Captura, categorias, atalho, bandeja e início com o Windows |
+| `db/` | Banco, histórico e snippets |
+| `ui/` | Janela e abas |
+| `export/` | Exportação em `txt`, `json` e `md` |
+| `tests/` | Testes com pytest |
 
-```
-clipboard_manager/
-├── main.py              # Ponto de entrada — conecta todos os módulos
-├── config.py            # Leitura e escrita de config.json
-├── pyproject.toml
-│
-├── core/
-│   ├── daemon.py        # Thread de monitoramento do clipboard
-│   ├── categorizer.py   # Categorização por regex (função pura)
-│   ├── hotkey.py        # Hotkey global via pynput
-│   ├── tray.py          # System tray via pystray
-│   └── autostart.py     # Registro de autostart via winreg
-│
-├── db/
-│   ├── connection.py    # Criação do banco e tabelas
-│   ├── history_repo.py  # CRUD do histórico
-│   └── snippet_repo.py  # CRUD dos snippets
-│
-├── ui/
-│   ├── app.py           # Janela principal (CustomTkinter)
-│   ├── history_tab.py   # Aba de histórico
-│   └── snippets_tab.py  # Aba de snippets
-│
-├── export/
-│   └── exporter.py      # Exportação para txt / json / md
-│
-└── tests/               # 135 testes com pytest
-```
-
----
+</details>
 
 ## Testes
 
 ```bash
-uv run pytest -v
+uv run pytest
 ```
 
-135 testes cobrindo categorizer, repositórios, daemon, exporter, hotkey, autostart e config.
+135 testes cobrem as categorias, o banco, a captura, a exportação, o atalho, o início com o Windows e a configuração.
 
----
+## Limites
 
-## Dependências
-
-| Pacote | Uso |
-|---|---|
-| `customtkinter` | Interface gráfica moderna sobre Tkinter |
-| `pillow` | Leitura de imagens do clipboard (`ImageGrab`) |
-| `pynput` | Hotkey global |
-| `pyperclip` | Leitura e escrita de texto no clipboard |
-| `pystray` | Ícone na bandeja do sistema |
-
----
+- **Tudo o que você copia é salvo, inclusive senhas**, num banco sem criptografia.
+- Copiar de novo uma **imagem** do histórico falha em Python 64 bits.
+- **Iniciar com Windows** registra só o executável do Python, sem o programa. Por isso o app não abre sozinho.
+- O limite do `config.json` é ignorado. Vale sempre 500.
+- A exportação existe no código, mas ainda não tem botão na tela.
+- Arquivos voltam para o clipboard como texto, com o caminho deles.
+- Os testes não cobrem a janela.
 
 ## Licença
 
 MIT
+
+---
+
+<sub><a href="https://github.com/ArthurFigg">ver o perfil</a></sub>
